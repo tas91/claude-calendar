@@ -15,16 +15,17 @@
 ## 실행 순서
 
 ### STEP 0 — 주말/공휴일 체크 (필수, 가장 먼저)
-1. 오늘 KST 날짜와 요일을 확인한다.
+1. 시스템 컨텍스트의 `currentDate`(예: `2026-06-12`)를 오늘 날짜로 사용한다. 날짜를 절대 하드코딩하지 않는다.
 2. 토요일 또는 일요일이면 아무것도 하지 않고 즉시 종료한다.
 3. 한국 공휴일 캘린더(`ko.south_korea#holiday@group.v.calendar.google.com`)에서 오늘 일정을 조회한다.
    - 공휴일 이벤트가 존재하면 발송 없이 즉시 종료한다.
 
 ### STEP 1 — 오늘 일정 조회
+`currentDate`에서 읽은 날짜(YYYY-MM-DD)를 사용해 아래와 같이 조회한다.
 ```
 calendarId : tas@doctornow.co.kr
-startTime  : 오늘 00:00 KST (ISO 8601, +09:00)
-endTime    : 오늘 23:59 KST
+startTime  : {currentDate}T00:00:00+09:00
+endTime    : {currentDate}T23:59:59+09:00
 timeZone   : Asia/Seoul
 orderBy    : startTime
 ```
