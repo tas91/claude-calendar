@@ -10,41 +10,52 @@ Slack DM channel_id: U059URR8V39
 
 ---
 
-# STEP 0 — 주말/공휴일 체크 (가장 먼저, 필수)
+# STEP 0 — KST 오늘 날짜 확정 (가장 먼저, 필수)
 
-> **⚠️ 타임존 주의**: 날짜와 요일은 반드시 **KST(Asia/Seoul, UTC+9)** 기준으로 판단한다.
-> 시스템 내부 날짜가 UTC일 수 있으므로, 시스템이 제공하는 `currentDate`를 그대로 사용하되,
-> 반드시 KST 기준임을 전제로 한다.
+> **⚠️ `currentDate` 컨텍스트를 절대 사용하지 않는다.**
+> `currentDate`는 UTC 기준으로 설정되므로, KST 08:00 실행 시 항상 전날 날짜가 들어온다.
+> 반드시 아래 bash 명령으로 KST 날짜를 직접 구한다.
 
-1. 오늘 **KST 날짜(YYYY-MM-DD)** 와 요일을 확인한다.
-2. 토요일 또는 일요일이면 아무것도 하지 않고 즉시 종료한다.
-3. "대한민국의 휴일" 캘린더(calendarId: `ko.south_korea#holiday@group.v.calendar.google.com`)에서 오늘 일정을 조회한다.
-   - timeMin: `{오늘KST날짜}T00:00:00+09:00`
-   - timeMax: `{오늘KST날짜}T23:59:59+09:00`
-   - 공휴일 이벤트가 존재하면 발송 없이 즉시 종료한다.
+아래 bash 명령을 실행해 KST 날짜와 요일을 확정한다:
+
+```bash
+TZ='Asia/Seoul' date '+%Y-%m-%d %A'
+```
+
+- 이 명령의 출력 날짜를 `TODAY_KST`로 사용한다. (예: `2026-06-23`)
+- 요일이 **Saturday 또는 Sunday**이면 아무것도 하지 않고 즉시 종료한다.
 
 ---
 
-# STEP 1 — 오늘 일정 조회
+# STEP 1 — 공휴일 체크
 
-> **⚠️ 타임존 주의**: `timeMin`/`timeMax`는 반드시 **`+09:00` 오프셋**을 붙여 KST 범위를 명시한다.
-> UTC(`Z` 또는 오프셋 없음)로 지정하면 전날 일정이 조회되는 버그가 발생한다.
+"대한민국의 휴일" 캘린더에서 오늘 일정을 조회한다.
+
+- calendarId: `ko.south_korea#holiday@group.v.calendar.google.com`
+- timeMin: `{TODAY_KST}T00:00:00+09:00`
+- timeMax: `{TODAY_KST}T23:59:59+09:00`
+
+공휴일 이벤트가 존재하면 발송 없이 즉시 종료한다.
+
+---
+
+# STEP 2 — 오늘 일정 조회
 
 - calendarId: `tas@doctornow.co.kr`
-- timeMin: **`{오늘KST날짜}T00:00:00+09:00`**
-- timeMax: **`{오늘KST날짜}T23:59:59+09:00`**
+- timeMin: **`{TODAY_KST}T00:00:00+09:00`**
+- timeMax: **`{TODAY_KST}T23:59:59+09:00`**
 - orderBy: startTime
 - singleEvents: true
 
-예시 (오늘이 2026-06-22이면):
+예시 (TODAY_KST = `2026-06-23`):
 ```
-timeMin = "2026-06-22T00:00:00+09:00"
-timeMax = "2026-06-22T23:59:59+09:00"
+timeMin = "2026-06-23T00:00:00+09:00"
+timeMax = "2026-06-23T23:59:59+09:00"
 ```
 
 ---
 
-# STEP 2 — 정리 규칙
+# STEP 3 — 정리 규칙
 
 - 종일(all-day) 일정을 먼저, 그다음 시간 지정 일정을 시작시간 오름차순으로 정렬한다.
 - 각 일정에 대해: 시간(HH:MM~HH:MM), 제목, 장소, 참석자, 화상회의 링크(있으면)를 정리한다.
@@ -53,7 +64,7 @@ timeMax = "2026-06-22T23:59:59+09:00"
 
 ---
 
-# STEP 3 — Slack DM 발송 (slack_send_message, channel_id=U059URR8V39)
+# STEP 4 — Slack DM 발송 (slack_send_message, channel_id=U059URR8V39)
 
 아래 포맷으로 발송한다:
 
@@ -79,12 +90,12 @@ timeMax = "2026-06-22T23:59:59+09:00"
 
 ---
 
-# 핵심 타임존 규칙 요약
+# 타임존 버그 원인 요약
 
-| 항목 | 잘못된 방식 (버그) | 올바른 방식 |
+| 상황 | UTC 날짜 | KST 날짜 |
 |---|---|---|
-| 날짜 기준 | UTC 날짜 사용 | KST 날짜 사용 |
-| timeMin | `2026-06-22T00:00:00Z` | `2026-06-22T00:00:00+09:00` |
-| timeMax | `2026-06-22T23:59:59Z` | `2026-06-22T23:59:59+09:00` |
+| KST 08:00 실행 시 | 전날 23:00 → **전날 날짜** | **오늘 날짜** ✓ |
+| KST 09:01 이후 | 오늘 00:01 → 오늘 날짜 | 오늘 날짜 |
 
-> KST 08:00 = UTC 전날 23:00이므로, UTC 기준으로 조회하면 전날 일정이 반환된다.
+`currentDate` 컨텍스트는 UTC 기준이므로 KST 08:00~08:59 구간에서는 반드시 틀린 날짜가 들어온다.
+`TZ='Asia/Seoul' date` 명령은 항상 정확한 KST 날짜를 반환한다.
